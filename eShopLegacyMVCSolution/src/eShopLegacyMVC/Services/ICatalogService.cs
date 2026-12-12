@@ -1,11 +1,10 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using eShopLegacyMVC.Models;
-using System;
 using eShopLegacyMVC.ViewModel;
 
 namespace eShopLegacyMVC.Services
 {
-    public interface ICatalogService : IDisposable
+    public interface ICatalogService
     {
         CatalogItem FindCatalogItem(int id);
         IEnumerable<CatalogBrand> GetCatalogBrands();

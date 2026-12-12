@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using eShopLegacyMVC.Models;
@@ -64,10 +64,6 @@ namespace eShopLegacyMVC.Services
         public void RemoveCatalogItem(CatalogItem catalogItem)
         {
             catalogItems.Remove(catalogItem);
-        }
-
-        public void Dispose()
-        {
         }
 
         private List<CatalogItem> ComposeCatalogItems(List<CatalogItem> items)

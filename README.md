@@ -1,10 +1,13 @@
 
-## Quick start: run eShopLegacyMVC on Windows 11
+## Quick start: run eShopLegacyMVC (ported to .NET 10) on Windows 11
 
-1. Install [Git](https://git-scm.com/download/win), then clone this repo and check out the `master/01-start` branch.
-2. Install [Visual Studio 2026 Community](https://visualstudio.microsoft.com/) with the **ASP.NET and web development** workload. This includes IIS Express and SQL Server Express LocalDB.
-3. In the Visual Studio Installer, go to **Individual components**, search for "4.7.2", and select **.NET Framework 4.7.2 targeting pack**.
-4. Open `eShopLegacyMVCSolution\eShopLegacyMVC.sln` and press **F5**. NuGet packages restore and the database is created and seeded automatically on first run.
+On this branch (`master/02-end`), eShopLegacyMVC runs on ASP.NET Core and .NET 10.
+
+1. Install [Git](https://git-scm.com/download/win), then clone this repo and check out the `master/02-end` branch.
+2. Install [Visual Studio 2026 Community](https://visualstudio.microsoft.com/) with the **ASP.NET and web development** workload. This includes the .NET 10 SDK and SQL Server Express LocalDB.
+3. Open `eShopLegacyMVCSolution\eShopLegacyMVC.sln` and press **F5**, or run `dotnet run` from `eShopLegacyMVCSolution\src\eShopLegacyMVC`. The app opens at http://localhost:5100. NuGet packages restore and the database is created and seeded automatically on first run.
+
+To run without SQL Server, set `UseMockData` to `true` in `appsettings.json`.
 
 ---
 

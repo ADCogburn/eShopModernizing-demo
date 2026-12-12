@@ -1,4 +1,4 @@
-﻿@model eShopLegacyMVC.ViewModel.PaginatedItemsViewModel<eShopLegacyMVC.Models.CatalogItem>
+@model eShopLegacyMVC.ViewModel.PaginatedItemsViewModel<eShopLegacyMVC.Models.CatalogItem>
 
 @{
     ViewBag.Title = "Index";
@@ -6,10 +6,10 @@
 
 <div class="esh-table">
     <p class="esh-link-wrapper">
-        @Html.ActionLink("Create New", "Create", null, new { @class = "btn esh-button esh-button-primary" })
+        <a asp-action="Create" class="btn esh-button esh-button-primary">Create New</a>
     </p>
 
-    @Html.Partial("CatalogTable", Model.Data)
+    <partial name="CatalogTable" model="Model.Data" />
 
     <div class="esh-pager">
         <div class="container">

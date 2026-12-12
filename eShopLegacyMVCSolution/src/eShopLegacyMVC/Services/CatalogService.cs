@@ -1,8 +1,6 @@
 ﻿using eShopLegacyMVC.Models;
-using System.Collections.Generic;
-using System.Data.Entity;
-using System.Linq;
 using eShopLegacyMVC.ViewModel;
+using Microsoft.EntityFrameworkCore;
 
 namespace eShopLegacyMVC.Services
 {
@@ -10,12 +8,10 @@ namespace eShopLegacyMVC.Services
     public class CatalogService : ICatalogService
     {
         private CatalogDBContext db;
-        private CatalogItemHiLoGenerator indexGenerator;
 
-        public CatalogService(CatalogDBContext db, CatalogItemHiLoGenerator indexGenerator)
+        public CatalogService(CatalogDBContext db)
         {
             this.db = db;
-            this.indexGenerator = indexGenerator;
         }
 
         public PaginatedItemsViewModel<CatalogItem> GetCatalogItemsPaginated(int pageSize, int pageIndex)
@@ -40,17 +36,18 @@ namespace eShopLegacyMVC.Services
         }
         public IEnumerable<CatalogType> GetCatalogTypes()
         {
-            return db.CatalogTypes;
+            return db.CatalogTypes.ToList();
         }
 
         public IEnumerable<CatalogBrand> GetCatalogBrands()
         {
-            return db.CatalogBrands;
+            return db.CatalogBrands.ToList();
         }
 
         public void CreateCatalogItem(CatalogItem catalogItem)
         {
-            catalogItem.Id = indexGenerator.GetNextSequenceValue(db);
+            // The Id comes from the catalog_hilo sequence (configured in CatalogDBContext).
+            catalogItem.Id = 0;
             db.CatalogItems.Add(catalogItem);
             db.SaveChanges();
         }
@@ -65,11 +62,6 @@ namespace eShopLegacyMVC.Services
         {
             db.CatalogItems.Remove(catalogItem);
             db.SaveChanges();
-        }
-
-        public void Dispose()
-        {
-            db.Dispose();
         }
     }
 }

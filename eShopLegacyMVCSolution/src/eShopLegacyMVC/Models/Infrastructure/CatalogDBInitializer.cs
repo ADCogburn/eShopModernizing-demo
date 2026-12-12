@@ -1,45 +1,43 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Configuration;
-using System.Data.Entity;
 using System.Globalization;
-using System.IO;
 using System.IO.Compression;
-using System.Linq;
 using System.Text.RegularExpressions;
-using System.Web;
-using System.Web.Hosting;
 
 namespace eShopLegacyMVC.Models.Infrastructure
 {
-    public class CatalogDBInitializer : CreateDatabaseIfNotExists<CatalogDBContext>
+    /// <summary>
+    /// Creates and seeds the catalog database on first run.
+    /// Replaces the EF6 CreateDatabaseIfNotExists initializer.
+    /// </summary>
+    public class CatalogDBInitializer
     {
-        private const string DBCatalogSequenceName = "catalog_type_hilo";
-        private const string DBBrandSequenceName = "catalog_brand_hilo";
-        private const string CatalogItemHiLoSequenceScript = @"Models\Infrastructure\dbo.catalog_hilo.Sequence.sql";
-        private const string CatalogBrandHiLoSequenceScript = @"Models\Infrastructure\dbo.catalog_brand_hilo.Sequence.sql";
-        private const string CatalogTypeHiLoSequenceScript = @"Models\Infrastructure\dbo.catalog_type_hilo.Sequence.sql";
+        private readonly CatalogDBContext context;
+        private readonly ILogger<CatalogDBInitializer> logger;
+        private readonly bool useCustomizationData;
+        private readonly string contentRootPath;
+        private readonly string webRootPath;
 
-        private CatalogItemHiLoGenerator indexGenerator;
-        private bool useCustomizationData;
-
-        public CatalogDBInitializer(CatalogItemHiLoGenerator indexGenerator)
+        public CatalogDBInitializer(CatalogDBContext context, IConfiguration configuration, IWebHostEnvironment environment, ILogger<CatalogDBInitializer> logger)
         {
-            this.indexGenerator = indexGenerator;
-            useCustomizationData = bool.Parse(ConfigurationManager.AppSettings["UseCustomizationData"]);
+            this.context = context;
+            this.logger = logger;
+            useCustomizationData = configuration.GetValue<bool>("UseCustomizationData");
+            contentRootPath = environment.ContentRootPath;
+            webRootPath = environment.WebRootPath;
         }
 
-        protected override void Seed(CatalogDBContext context)
+        public void InitializeDatabase()
         {
-            ExecuteScript(context, CatalogItemHiLoSequenceScript);
-            ExecuteScript(context, CatalogBrandHiLoSequenceScript);
-            ExecuteScript(context, CatalogTypeHiLoSequenceScript);
+            // EnsureCreated also creates the catalog_hilo sequence that the model declares.
+            if (!context.Database.EnsureCreated())
+            {
+                return;
+            }
 
+            logger.LogInformation("Created the catalog database. Seeding it.");
             AddCatalogTypes(context);
             AddCatalogBrands(context);
             AddCatalogItems(context);
             AddCatalogItemPictures();
-            
         }
 
         private void AddCatalogTypes(CatalogDBContext context)
@@ -48,7 +46,7 @@ namespace eShopLegacyMVC.Models.Infrastructure
                 ? GetCatalogTypesFromFile()
                 : PreconfiguredData.GetPreconfiguredCatalogTypes();
 
-            int sequenceId = GetSequenceIdFromSelectedDBSequence(context, DBCatalogSequenceName);
+            int sequenceId = 1;
             foreach (var type in preconfiguredTypes)
             {
                 type.Id = sequenceId;
@@ -65,7 +63,7 @@ namespace eShopLegacyMVC.Models.Infrastructure
                 ? GetCatalogBrandsFromFile()
                 : PreconfiguredData.GetPreconfiguredCatalogBrands();
 
-            int sequenceId = GetSequenceIdFromSelectedDBSequence(context, DBBrandSequenceName);
+            int sequenceId = 1;
             foreach (var brand in preconfiguredBrands)
             {
                 brand.Id = sequenceId;
@@ -84,8 +82,8 @@ namespace eShopLegacyMVC.Models.Infrastructure
 
             foreach (var item in preconfiguredItems)
             {
-                var sequenceId = indexGenerator.GetNextSequenceValue(context);
-                item.Id = sequenceId;
+                // Leave Id unset so EF Core assigns it from the catalog_hilo sequence.
+                item.Id = 0;
                 context.CatalogItems.Add(item);
             }
 
@@ -94,7 +92,6 @@ namespace eShopLegacyMVC.Models.Infrastructure
 
         private IEnumerable<CatalogType> GetCatalogTypesFromFile()
         {
-            var contentRootPath = HostingEnvironment.ApplicationPhysicalPath;
             string csvFileCatalogTypes = Path.Combine(contentRootPath, "Setup", "CatalogTypes.csv");
 
             if (!File.Exists(csvFileCatalogTypes))
@@ -128,9 +125,8 @@ namespace eShopLegacyMVC.Models.Infrastructure
             };
         }
 
-        static IEnumerable<CatalogBrand> GetCatalogBrandsFromFile()
+        private IEnumerable<CatalogBrand> GetCatalogBrandsFromFile()
         {
-            var contentRootPath = HostingEnvironment.ApplicationPhysicalPath;
             string csvFileCatalogBrands = Path.Combine(contentRootPath, "Setup", "CatalogBrands.csv");
 
             if (!File.Exists(csvFileCatalogBrands))
@@ -164,9 +160,8 @@ namespace eShopLegacyMVC.Models.Infrastructure
             };
         }
 
-        static IEnumerable<CatalogItem> GetCatalogItemsFromFile(CatalogDBContext context)
+        private IEnumerable<CatalogItem> GetCatalogItemsFromFile(CatalogDBContext context)
         {
-            var contentRootPath = HostingEnvironment.ApplicationPhysicalPath;
             string csvFileCatalogItems = Path.Combine(contentRootPath, "Setup", "CatalogItems.csv");
 
             if (!File.Exists(csvFileCatalogItems))
@@ -323,27 +318,13 @@ namespace eShopLegacyMVC.Models.Infrastructure
             return csvheaders;
         }
 
-        private static int GetSequenceIdFromSelectedDBSequence(CatalogDBContext context, string dBSequenceName)
-        {
-            var rawQuery = context.Database.SqlQuery<Int64>($"SELECT NEXT VALUE FOR {dBSequenceName}");
-            var sequenceId = (int)rawQuery.Single();
-            return sequenceId;
-        }
-
-        private void ExecuteScript(CatalogDBContext context, string scriptFile)
-        {
-            var scriptFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, scriptFile);
-            context.Database.ExecuteSqlCommand(File.ReadAllText(scriptFilePath));
-        }
-
         private void AddCatalogItemPictures()
         {
             if (!useCustomizationData)
             {
                 return;
             }
-            var contentRootPath = HostingEnvironment.ApplicationPhysicalPath;
-            DirectoryInfo picturePath = new DirectoryInfo(Path.Combine(contentRootPath, "Pics"));
+            DirectoryInfo picturePath = new DirectoryInfo(Path.Combine(webRootPath, "Pics"));
             foreach (FileInfo file in picturePath.GetFiles())
             {
                 file.Delete();
